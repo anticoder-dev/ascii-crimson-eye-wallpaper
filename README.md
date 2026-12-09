@@ -33,4 +33,4 @@ Simply open `index.html` in any browser (or visit the [Live Demo](https://antico
 ---
 
 ## 🙏 Inspiration
-Visual concept inspired by `@heidi.ascii`'s *ASCII Crimson Eye* animation.
+Visual concept inspired by `@otabek.mdx`'s *ASCII Crimson Eye* animation.
