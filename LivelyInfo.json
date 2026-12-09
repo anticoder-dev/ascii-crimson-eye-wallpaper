@@ -4,9 +4,9 @@
   "Thumbnail": "",
   "Preview": "",
   "Desc": "Interactive 3D ASCII Crimson Eye live wallpaper that tracks your mouse cursor.",
-  "Author": "Antigravity",
-  "License": "",
-  "Contact": "",
+  "Author": "anticoder-dev",
+  "License": "MIT",
+  "Contact": "https://github.com/anticoder-dev/ascii-crimson-eye-wallpaper",
   "Type": 1,
   "FileName": "index.html"
 }

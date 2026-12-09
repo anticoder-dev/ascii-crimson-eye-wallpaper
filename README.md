@@ -4,7 +4,7 @@
 
 An interactive **3D procedural ASCII eyeball** rendered in real time on HTML5 Canvas — built as a zero-dependency **Live Wallpaper** for Windows (**Lively Wallpaper** / **Wallpaper Engine**) and playable directly in any modern browser.
 
-🔗 **[Live Demo (GitHub Pages)](https://anticoder-dev.github.io/ascii-crimson-eye-wallpaper/)**
+🔗 **[Live Demo (GitHub Pages)](https://anticoder-dev.github.io/ascii-crimson-eye-wallpaper/)** · 📦 **[Download v1.0.0 ZIP (Releases)](https://github.com/anticoder-dev/ascii-crimson-eye-wallpaper/releases/latest)**
 
 ---
 
@@ -21,16 +21,25 @@ An interactive **3D procedural ASCII eyeball** rendered in real time on HTML5 Ca
 
 ## 🖥️ How to Use as a Desktop Live Wallpaper (Windows)
 
-### Option 1: Lively Wallpaper (Free & Recommended)
+### Lively Wallpaper (Free & Recommended)
 1. Install **Lively Wallpaper** from the Microsoft Store (or [rocksdanister.github.io/lively](https://www.rocksdanister.github.io/lively/)).
-2. Download this repository (**Code → Download ZIP**) and extract it.
-3. Open **Lively Wallpaper**, click **`+` (Add Wallpaper)**, and select `index.html` (or drag & drop the extracted folder into Lively).
+2. Download **`ASCII-Crimson-Eye-v1.0.0.zip`** from the **[Releases page](https://github.com/anticoder-dev/ascii-crimson-eye-wallpaper/releases/latest)** *(no need to extract!)*.
+3. Open **Lively Wallpaper**, click **`+` (Add Wallpaper)**, and select or drag & drop the `.zip` file.
 4. Right-click the wallpaper in Lively → **Customize** to tweak the sliders!
 
-### Option 2: Browser Preview
-Simply open `index.html` in any browser (or visit the [Live Demo](https://anticoder-dev.github.io/ascii-crimson-eye-wallpaper/)) and press **`F11`** for fullscreen.
+### Browser Preview
+Visit the [Live Demo](https://anticoder-dev.github.io/ascii-crimson-eye-wallpaper/) and press **`F11`** for fullscreen.
 
 ---
 
-## 🙏 Inspiration
-Visual concept inspired by `@otabek.mdx`'s *ASCII Crimson Eye* animation.
+## 🇺🇿 O'zbekcha o'rnatish qo'llanmasi
+
+1. **[Releases sahifasidan](https://github.com/anticoder-dev/ascii-crimson-eye-wallpaper/releases/latest)** **`ASCII-Crimson-Eye-v1.0.0.zip`** faylini yuklab oling *(arxivdan chiqarish shart emas!)*.
+2. Windows'da **Microsoft Store** dan bepul **Lively Wallpaper** dasturini o'rnating va oching.
+3. Chap tarafdagi **`+` (Add Wallpaper)** tugmasini bosib, yuklab olgan `.zip` faylni tanlang (yoki ichiga sudrab tashlang).
+4. **Tayyor!** Endi desktopingizdagi ko'z kursoringizni kuzatadi. Sozlamalar uchun wallpaper ustiga o'ng tugma bosib **Customize** ga kiring.
+
+---
+
+## 🙏 Inspiration & License
+Visual concept inspired by `@heidi.ascii`'s *ASCII Crimson Eye* animation. Released under the [MIT License](LICENSE).
