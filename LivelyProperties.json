@@ -1,0 +1,41 @@
+{
+  "eyeScale": {
+    "type": "slider",
+    "min": 60,
+    "max": 140,
+    "step": 5,
+    "value": 100,
+    "text": "Eye Size (%)"
+  },
+  "chromaStrength": {
+    "type": "slider",
+    "min": 0,
+    "max": 200,
+    "step": 10,
+    "value": 100,
+    "text": "Chromatic Aberration (%)"
+  },
+  "crimsonIntensity": {
+    "type": "slider",
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "value": 45,
+    "text": "Crimson Pulse (%)"
+  },
+  "showBgMatrix": {
+    "type": "checkbox",
+    "value": true,
+    "text": "Background ASCII Noise"
+  },
+  "showScanlines": {
+    "type": "checkbox",
+    "value": true,
+    "text": "CRT Scanlines"
+  },
+  "showClickText": {
+    "type": "checkbox",
+    "value": true,
+    "text": "Creepy Text on Click"
+  }
+}

@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Crimson Eye — Live Wallpaper</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: #000000;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const RAMP = ' .:-=+*#%@';
+      const BG_GLYPHS = '01#$%&*@!?/\\|<>';
+      const DRIP_GLYPHS = '|!:;.';
+      const CREEPY_LINES = [
+        "DON'T TOUCH ME",
+        "STOP CLICKING",
+        "I'M GOING TO KILL YOU",
+        "I SEE YOUR HAND",
+        "LEAVE ME ALONE",
+        "DO THAT AGAIN...",
+        "DON'T BLINK",
+        "I'M WATCHING YOU"
+      ];
+
+      // Crimson palette
+      const pR = 255, pG = 24, pB = 42;
+      const sR = 0, sG = 225, sB = 255;
+      const scR = 236, scG = 226, scB = 220;
+      const lR = 170, lG = 18, lB = 30;
+
+      // Configurable settings (synced with LivelyProperties.json)
+      const config = {
+        eyeScale: 1.0,
+        chromaStrength: 1.0,
+        crimsonIntensity: 0.45,
+        showBgMatrix: true,
+        showScanlines: true,
+        showClickText: true
+      };
+
+      window.livelyPropertyListener = (name, val) => {
+        if (name === 'eyeScale') config.eyeScale = (Number(val) || 100) / 100;
+        if (name === 'chromaStrength') config.chromaStrength = (Number(val) || 0) / 100;
+        if (name === 'crimsonIntensity') config.crimsonIntensity = (Number(val) || 0) / 100;
+        if (name === 'showBgMatrix') config.showBgMatrix = Boolean(val);
+        if (name === 'showScanlines') config.showScanlines = Boolean(val);
+        if (name === 'showClickText') config.showClickText = Boolean(val);
+      };
+
+      let width = 0, height = 0, dpr = 1;
+      let cols = 0, rows = 0, cellW = 10, cellH = 16, fontSize = 14;
+
+      // Cursor & gaze physics
+      let targetX = 0, targetY = 0;
+      let gazeX = 0, gazeY = 0;
+      let velX = 0, velY = 0;
+      let lastCursorX = 0, lastCursorY = 0;
+      let lastMouseMove = performance.now();
+
+      // Cursor trail
+      const trail = [];
+      const MAX_TRAIL = 18;
+
+      // Blink, crimson surge & glitch spike
+      let blinkAmount = 0;
+      let blinkTarget = 0;
+      let nextBlinkTime = performance.now() + 2400;
+      let crimsonSurge = 0;
+      let crimsonTarget = 0;
+      let glitchSpike = 0;
+
+      // Drips & click message
+      const drips = [];
+      const MAX_DRIPS = 32;
+      let activeMessage = null;
+      let lastLineIdx = -1;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const minDim = Math.min(width, height);
+        fontSize = Math.max(10, Math.min(16, Math.round(minDim / 54)));
+        cellH = Math.round(fontSize * 1.12);
+        cellW = Math.round(fontSize * 0.62);
+        cols = Math.ceil(width / cellW);
+        rows = Math.ceil(height / cellH);
+
+        ctx.font = `bold ${fontSize}px "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace`;
+        ctx.textBaseline = 'top';
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      function updateCursor(clientX, clientY) {
+        const nx = Math.max(-1, Math.min(1, (clientX / width) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, (clientY / height) * 2 - 1));
+        const dist = Math.hypot(nx - lastCursorX, ny - lastCursorY);
+        if (dist > 0.14) glitchSpike = Math.min(1, glitchSpike + dist * 1.4);
+
+        lastCursorX = nx;
+        lastCursorY = ny;
+        targetX = nx;
+        targetY = ny;
+        lastMouseMove = performance.now();
+
+        trail.push({
+          c: Math.round((clientX / width) * cols),
+          r: Math.round((clientY / height) * rows),
+          life: 1.0
+        });
+        if (trail.length > MAX_TRAIL) trail.shift();
+      }
+
+      window.addEventListener('mousemove', (e) => updateCursor(e.clientX, e.clientY), { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          updateCursor(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('mousedown', () => {
+        blinkTarget = 1;
+        crimsonTarget = 1;
+        glitchSpike = 1;
+        setTimeout(() => { blinkTarget = 0; }, 105);
+        setTimeout(() => { crimsonTarget = 0; }, 1800);
+
+        if (config.showClickText) {
+          let idx = Math.floor(Math.random() * CREEPY_LINES.length);
+          if (idx === lastLineIdx) idx = (idx + 1) % CREEPY_LINES.length;
+          lastLineIdx = idx;
+
+          const zones = [
+            { x: width * 0.5, y: height * 0.13 },
+            { x: width * 0.5, y: height * 0.86 },
+            { x: width * 0.21, y: height * 0.48 },
+            { x: width * 0.79, y: height * 0.48 }
+          ];
+          const z = zones[Math.floor(Math.random() * zones.length)];
+          activeMessage = { text: CREEPY_LINES[idx], x: z.x, y: z.y, age: 0, maxLife: 2.5 };
+        }
+      });
+
+      function hash(x, y, t) {
+        const n = Math.sin(x * 127.1 + y * 311.7 + t * 0.013) * 43758.5453;
+        return n - Math.floor(n);
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      function initDrip(cx, cy, eyeRx, eyeRy) {
+        const angle = (Math.random() - 0.5) * 1.45;
+        return {
+          x: cx + Math.sin(angle) * eyeRx * 0.84,
+          y: cy + Math.cos(angle) * eyeRy * 0.52,
+          len: 3 + Math.floor(Math.random() * 11),
+          speed: 0.018 + Math.random() * 0.045,
+          life: 1.0,
+          decay: 0.004 + Math.random() * 0.008,
+          charIdx: Math.floor(Math.random() * DRIP_GLYPHS.length)
+        };
+      }
+
+      let lastTime = performance.now();
+
+      function render(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const t = now * 0.001;
+
+        // Idle micro-saccades when cursor is still
+        let aimX = targetX;
+        let aimY = targetY;
+        if (now - lastMouseMove > 3200) {
+          aimX += Math.sin(t * 0.72) * 0.14 + Math.sin(t * 2.4) * 0.04;
+          aimY += Math.cos(t * 0.58) * 0.09;
+        }
+
+        // Spring-damped saccadic gaze physics
+        const stiffness = 115;
+        const damping = 16;
+        velX += ((aimX - gazeX) * stiffness - velX * damping) * dt;
+        velY += ((aimY - gazeY) * stiffness - velY * damping) * dt;
+        gazeX += velX * dt;
+        gazeY += velY * dt;
+
+        glitchSpike *= Math.pow(0.02, dt);
+
+        // Cursor proximity to center sharpens pupil focus
+        const cursorDistCenter = Math.min(1.4, Math.hypot(targetX, targetY));
+        const focusProximity = 1 - smoothstep(0.05, 0.95, cursorDistCenter);
+
+        // Blinking
+        if (now > nextBlinkTime) {
+          blinkTarget = 1;
+          setTimeout(() => { blinkTarget = 0; }, 100);
+          const doubleBlink = Math.random() < 0.22;
+          nextBlinkTime = now + (doubleBlink ? 240 : 2600 + Math.random() * 3800);
+        }
+        blinkAmount += (blinkTarget - blinkAmount) * Math.min(1, dt * 28);
+
+        // Crimson surge wave + proximity reaction
+        const wave = Math.max(0, Math.sin(t * 0.42) * 0.5 + Math.sin(t * 0.19) * 0.5);
+        const autoCrimson = smoothstep(0.62, 0.98, wave) * config.crimsonIntensity;
+        const targetSurge = Math.max(crimsonTarget, autoCrimson, focusProximity * 0.45 * config.crimsonIntensity);
+        crimsonSurge += (targetSurge - crimsonSurge) * Math.min(1, dt * 3.5);
+        const squintAmount = 0.10 + crimsonSurge * 0.22 + focusProximity * 0.10;
+
+        // Update cursor trail
+        for (let i = trail.length - 1; i >= 0; i--) {
+          trail[i].life -= dt * 1.9;
+          if (trail[i].life <= 0) trail.splice(i, 1);
+        }
+        const trailMap = new Map();
+        for (const tr of trail) {
+          for (let oy = -1; oy <= 1; oy++) {
+            for (let ox = -1; ox <= 1; ox++) {
+              const cc = tr.c + ox;
+              const rr = tr.r + oy;
+              if (cc >= 0 && cc < cols && rr >= 0 && rr < rows) {
+                const falloff = ox === 0 && oy === 0 ? 1 : 0.4;
+                const val = tr.life * falloff;
+                const k = rr * cols + cc;
+                if (!trailMap.has(k) || val > trailMap.get(k)) trailMap.set(k, val);
+              }
+            }
+          }
+        }
+
+        // Clear background
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        // Atmospheric crimson glow behind the eye
+        const grad = ctx.createRadialGradient(
+          width * 0.5 + gazeX * 20, height * 0.48 + gazeY * 14, 10,
+          width * 0.5, height * 0.48, Math.min(width, height) * (0.42 + crimsonSurge * 0.14)
+        );
+        grad.addColorStop(0, 'rgba(220, 10, 28, 0.22)');
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Eye geometry
+        const cx = cols * 0.5;
+        const cy = rows * 0.48;
+        const baseRadius = Math.min(cols * 0.27, rows * 0.36 * (cellH / cellW));
+        const eyeRx = baseRadius * config.eyeScale * (1 + focusProximity * 0.04);
+        const eyeRy = eyeRx * (cellW / cellH);
+
+        // 3D rotation
+        const yaw = gazeX * 0.64;
+        const pitch = gazeY * 0.46;
+        const cosYaw = Math.cos(yaw), sinYaw = Math.sin(yaw);
+        const cosPitch = Math.cos(pitch), sinPitch = Math.sin(pitch);
+
+        // Drips
+        if (drips.length < MAX_DRIPS && Math.random() < (0.24 + crimsonSurge * 0.22)) {
+          drips.push(initDrip(cx, cy, eyeRx, eyeRy));
+        }
+        for (let i = drips.length - 1; i >= 0; i--) {
+          const d = drips[i];
+          d.y += d.speed * (1 + crimsonSurge * 0.9);
+          d.life -= d.decay;
+          if (d.life <= 0 || d.y > rows) drips.splice(i, 1);
+        }
+
+        const dripMap = new Map();
+        for (const d of drips) {
+          const gx = Math.round(d.x);
+          const baseGy = Math.round(d.y);
+          for (let k = 0; k < d.len; k++) {
+            const gy = baseGy - k;
+            if (gy >= 0 && gy < rows && gx >= 0 && gx < cols) {
+              const key = gy * cols + gx;
+              const alpha = d.life * (1 - k / d.len);
+              const prev = dripMap.get(key);
+              if (!prev || alpha > prev.alpha) {
+                dripMap.set(key, {
+                  alpha,
+                  ch: DRIP_GLYPHS[(d.charIdx + k) % DRIP_GLYPHS.length]
+                });
+              }
+            }
+          }
+        }
+
+        const lx = -0.42, ly = -0.48, lz = 0.77;
+        const openness = Math.max(0.02, (1 - blinkAmount) * (1 - squintAmount * 0.55));
+        const chromaShift = (1.5 + crimsonSurge * 1.4 + glitchSpike * 3.5) * config.chromaStrength;
+
+        for (let r = 0; r < rows; r++) {
+          const py = r * cellH;
+          const dy = (r - cy) / eyeRy;
+
+          const rowGlitch = glitchSpike > 0.15 && hash(r, 1, Math.floor(t * 30)) > 0.85
+            ? (hash(r, 2, Math.floor(t * 30)) - 0.5) * glitchSpike * 18
+            : 0;
+
+          for (let c = 0; c < cols; c++) {
+            const px = c * cellW + rowGlitch;
+            const dx = (c - cx) / eyeRx;
+            const distSq = dx * dx + dy * dy;
+            const absX = Math.abs(dx);
+            let drawn = false;
+
+            if (absX <= 1.25 && Math.abs(dy) <= 1.15) {
+              const lidArch = Math.max(0, 1 - (dx / 1.12) * (dx / 1.12));
+              const upperLid = -0.78 * Math.pow(lidArch, 0.72) * openness + 0.04 * (1 - openness);
+              const lowerLid = 0.72 * Math.pow(lidArch, 0.78) * openness + 0.04 * (1 - openness);
+              const distUpper = dy - upperLid;
+              const distLower = lowerLid - dy;
+
+              // Eyelashes
+              if (absX < 1.12) {
+                const lashNoise = hash(c, r, Math.floor(t * 6));
+                if (distUpper > -0.14 && distUpper <= 0.045) {
+                  const isRim = distUpper > -0.03;
+                  if (isRim || lashNoise > 0.44) {
+                    const ch = isRim ? (absX > 0.6 ? '/' : '_') : (dx < 0 ? '\\' : '/');
+                    ctx.fillStyle = isRim
+                      ? `rgb(${Math.min(255, lR + crimsonSurge * 70)},${lG},${lB})`
+                      : `rgb(${Math.floor(lR * 0.55)},${Math.floor(lG * 0.55)},${Math.floor(lB * 0.55)})`;
+                    ctx.fillText(ch, px, py);
+                    drawn = true;
+                  }
+                } else if (distLower > -0.10 && distLower <= 0.04) {
+                  const isRim = distLower > -0.025;
+                  if (isRim || lashNoise > 0.55) {
+                    const ch = isRim ? '-' : '|';
+                    ctx.fillStyle = isRim
+                      ? `rgb(${Math.min(255, Math.floor(lR * 0.85) + crimsonSurge * 60)},${lG},${lB})`
+                      : `rgb(${Math.floor(lR * 0.45)},${Math.floor(lG * 0.45)},${Math.floor(lB * 0.45)})`;
+                    ctx.fillText(ch, px, py);
+                    drawn = true;
+                  }
+                }
+              }
+
+              // Eyeball sphere
+              if (!drawn && distUpper > 0.02 && distLower > 0.02 && distSq <= 1.0) {
+                const nz = Math.sqrt(Math.max(0, 1 - distSq));
+                const nx = dx, ny = dy;
+
+                const rx1 = nx * cosYaw - nz * sinYaw;
+                const rz1 = nx * sinYaw + nz * cosYaw;
+                const ry2 = ny * cosPitch - rz1 * sinPitch;
+                const rz2 = ny * sinPitch + rz1 * cosPitch;
+
+                const irisDist = Math.sqrt(rx1 * rx1 + ry2 * ry2);
+                const irisRadius = 0.44;
+
+                const lidShadow = smoothstep(0.0, 0.22, distUpper) * smoothstep(0.0, 0.16, distLower);
+                const diff = Math.max(0.08, nx * lx + ny * ly + nz * lz);
+                const hx = lx, hy = ly, hz = lz + 1.0;
+                const hLen = Math.hypot(hx, hy, hz);
+                const spec = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hLen), 42) * 1.15;
+
+                if (rz2 > 0 && irisDist < irisRadius) {
+                  const slitW = Math.max(0.038, 0.095 - focusProximity * 0.035 - crimsonSurge * 0.025);
+                  const slitH = 0.275;
+                  const slitVal = (rx1 * rx1) / (slitW * slitW) + (ry2 * ry2) / (slitH * slitH);
+
+                  if (slitVal < 1.0) {
+                    if (spec > 0.45) {
+                      ctx.fillStyle = '#ffffff';
+                      ctx.fillText('@', px, py);
+                    } else if (slitVal > 0.80) {
+                      ctx.fillStyle = `rgb(${Math.floor(pR * 0.28)},${Math.floor(pG * 0.28)},${Math.floor(pB * 0.28)})`;
+                      ctx.fillText('.', px, py);
+                    }
+                    drawn = true;
+                  } else {
+                    const angle = Math.atan2(ry2, rx1);
+                    const radial = irisDist / irisRadius;
+                    const fiber = 0.5 + 0.5 * Math.sin(angle * 22 + Math.sin(radial * 12) * 2.5);
+                    const limbal = 1 - smoothstep(0.75, 1.0, radial) * 0.55;
+                    const lum = Math.min(1, (0.28 + fiber * 0.55) * limbal * (0.55 + diff * 0.5) * lidShadow + spec);
+                    const ch = RAMP[Math.min(RAMP.length - 1, Math.floor(lum * (RAMP.length - 1)))];
+
+                    if (ch !== ' ') {
+                      const rCol = Math.min(255, Math.floor(pR * (0.45 + lum * 0.55) + spec * 200));
+                      const gCol = Math.min(255, Math.floor(pG * (0.45 + lum * 0.55) + spec * 200));
+                      const bCol = Math.min(255, Math.floor(pB * (0.45 + lum * 0.55) + spec * 200));
+
+                      if (lum > 0.65 && chromaShift > 0.1) {
+                        ctx.fillStyle = `rgba(${sR},${sG},${sB},0.35)`;
+                        ctx.fillText(ch, px - chromaShift, py);
+                      }
+                      ctx.fillStyle = `rgb(${rCol},${gCol},${bCol})`;
+                      ctx.fillText(ch, px, py);
+                    }
+                    drawn = true;
+                  }
+                } else {
+                  const angle = Math.atan2(ry2, rx1);
+                  const veinWave = Math.sin(angle * 9 + irisDist * 14 + Math.sin(angle * 4) * 2);
+                  const veinMask = smoothstep(0.45, 0.92, irisDist) * smoothstep(0.82, 0.98, veinWave);
+                  const lum = Math.min(1, (0.18 + diff * 0.78) * lidShadow + spec * 0.65);
+                  const ch = RAMP[Math.min(RAMP.length - 1, Math.max(1, Math.floor(lum * (RAMP.length - 1))))];
+
+                  const cMix = Math.min(1, crimsonSurge * 0.85 + veinMask * 0.95);
+                  const baseR = Math.floor((scR * (1 - cMix) + pR * cMix) * lum);
+                  const baseG = Math.floor((scG * (1 - cMix) + pG * cMix) * lum);
+                  const baseB = Math.floor((scB * (1 - cMix) + pB * cMix) * lum);
+
+                  if (lum > 0.62 && chromaShift > 0.1) {
+                    ctx.fillStyle = `rgba(${sR},${sG},${sB},${(0.22 + crimsonSurge * 0.15).toFixed(2)})`;
+                    ctx.fillText(ch, px - chromaShift, py);
+                    ctx.fillStyle = `rgba(${pR},${pG},${pB},${(0.26 + crimsonSurge * 0.2).toFixed(2)})`;
+                    ctx.fillText(ch, px + chromaShift, py);
+                  }
+
+                  ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
+                  ctx.fillText(ch, px, py);
+                  drawn = true;
+                }
+              }
+            }
+
+            // Drips
+            if (!drawn) {
+              const drip = dripMap.get(r * cols + c);
+              if (drip) {
+                const k = 0.45 + drip.alpha * 0.55;
+                ctx.fillStyle = `rgba(${Math.floor(pR * k)},${Math.floor(pG * k)},${Math.floor(pB * k)},${drip.alpha.toFixed(2)})`;
+                ctx.fillText(drip.ch, px, py);
+                drawn = true;
+              }
+            }
+
+            // Cursor trail + background ASCII noise
+            if (!drawn && config.showBgMatrix) {
+              const trVal = trailMap.get(r * cols + c) || 0;
+              const n = hash(c, r, Math.floor(t * 7));
+              if (trVal > 0.12 || n > 0.983) {
+                const gIdx = Math.floor(hash(c + 13, r + 7, Math.floor(t * 4)) * BG_GLYPHS.length);
+                const alpha = Math.min(0.65, trVal * 0.55 + (n > 0.983 ? 0.08 + (n - 0.983) * 8 : 0) + crimsonSurge * 0.10);
+                ctx.fillStyle = `rgba(${pR},${pG},${pB},${alpha.toFixed(2)})`;
+                ctx.fillText(BG_GLYPHS[gIdx], px, py);
+              }
+            }
+          }
+        }
+
+        // Click-triggered creepy message
+        if (activeMessage) {
+          activeMessage.age += dt;
+          if (activeMessage.age >= activeMessage.maxLife) {
+            activeMessage = null;
+          } else {
+            const fadeIn = smoothstep(0, 0.22, activeMessage.age);
+            const fadeOut = 1 - smoothstep(activeMessage.maxLife - 0.55, activeMessage.maxLife, activeMessage.age);
+            const alpha = fadeIn * fadeOut;
+            const revealLen = Math.ceil(activeMessage.text.length * Math.min(1, activeMessage.age / 0.45));
+            const shown = activeMessage.text.slice(0, revealLen);
+
+            ctx.save();
+            ctx.font = `bold ${Math.max(16, fontSize + 5)}px "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const jx = (Math.random() - 0.5) * (2.5 + glitchSpike * 5);
+            const jy = (Math.random() - 0.5) * 2;
+            ctx.fillStyle = `rgba(${sR},${sG},${sB},${(alpha * 0.45).toFixed(2)})`;
+            ctx.fillText(shown, activeMessage.x - 2 + jx, activeMessage.y + jy);
+            ctx.fillStyle = `rgba(${pR},${pG},${pB},${(alpha * 0.96).toFixed(2)})`;
+            ctx.fillText(shown, activeMessage.x + jx, activeMessage.y + jy);
+            ctx.restore();
+          }
+        }
+
+        // Subtle CRT scanline overlay
+        if (config.showScanlines) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+          for (let y = 0; y < height; y += 3) {
+            ctx.fillRect(0, y, width, 1);
+          }
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
